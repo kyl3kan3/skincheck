@@ -20,46 +20,71 @@ const nextStepsEl = $("next-steps");
 const mockBanner = $("mock-banner");
 
 let photoDataUrl = null;
+let photoRevision = 0;
 
 // ---- photo handling -------------------------------------------------------
 
 photoInput.addEventListener("change", async () => {
+  if (photoInput.disabled) return;
   const file = photoInput.files && photoInput.files[0];
+  const revision = ++photoRevision;
+  resetPhotoPreview();
   if (!file) return;
-  setStatus("");
+
+  const isCurrent = () => revision === photoRevision;
   try {
-    photoDataUrl = await downscaleToDataUrl(file, 1600);
-    previewImg.src = photoDataUrl;
+    const next = await downscaleToDataUrl(file, 1600, isCurrent);
+    if (!isCurrent()) return;
+    photoDataUrl = next;
+    previewImg.src = next;
     previewBox.hidden = false;
     analyzeBtn.disabled = false;
   } catch {
-    setStatus("Could not read that photo. Try another one.", true);
+    if (isCurrent()) setStatus("Could not read that photo. Try another one.", true);
   }
 });
 
+function resetPhotoPreview() {
+  photoDataUrl = null;
+  previewImg.removeAttribute("src");
+  previewBox.hidden = true;
+  resultsEl.hidden = true;
+  analyzeBtn.disabled = true;
+  setStatus("");
+}
+
 // Downscale so the base64 body stays small; 1600px long side is well
 // inside the SD limits (long side <= 4096, short side >= 480).
-function downscaleToDataUrl(file, maxSide) {
+function downscaleToDataUrl(file, maxSide, isCurrent) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
-      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-      if (scale === 1 && /image\/(jpeg|png)/.test(file.type)) {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-        return;
+      // A newer selection can arrive while this image is being decoded.
+      if (!isCurrent()) return resolve(null);
+      try {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        if (scale === 1 && /image\/(jpeg|png)/.test(file.type)) {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+          return;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.9));
+      } catch (error) {
+        reject(error);
       }
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.9));
     };
-    img.onerror = reject;
+    img.onerror = (error) => {
+      URL.revokeObjectURL(url);
+      reject(error);
+    };
     img.src = url;
   });
 }
@@ -72,7 +97,8 @@ function setStatus(msg, isError) {
 }
 
 analyzeBtn.addEventListener("click", async () => {
-  if (!photoDataUrl) return;
+  if (!photoDataUrl || analyzeBtn.disabled) return;
+  photoInput.disabled = true;
   analyzeBtn.disabled = true;
   resultsEl.hidden = true;
   setStatus("Analyzing your photo… this can take up to a minute.");
@@ -95,7 +121,8 @@ analyzeBtn.addEventListener("click", async () => {
   } catch (err) {
     setStatus(`Something went wrong: ${err.message}. Check the photo is a clear, front-facing face and try again.`, true);
   } finally {
-    analyzeBtn.disabled = false;
+    photoInput.disabled = false;
+    analyzeBtn.disabled = !photoDataUrl;
   }
 });
 
@@ -111,12 +138,9 @@ async function postSkin(payload) {
 }
 
 $("again-btn").addEventListener("click", () => {
-  resultsEl.hidden = true;
   photoInput.value = "";
-  photoDataUrl = null;
-  previewBox.hidden = true;
-  analyzeBtn.disabled = true;
-  setStatus("");
+  photoRevision++;
+  resetPhotoPreview();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
