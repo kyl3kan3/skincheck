@@ -23,8 +23,7 @@ function setup() {
   let encodes = 0;
   let failEncode = false;
   const calls = [];
-  let finish;
-  const reply = new Promise(resolve => { finish = resolve; });
+  const fetchWaiters = [];
   class FixtureImage {
     width = 2400;
     height = 1800;
@@ -56,7 +55,7 @@ function setup() {
     },
     fetch(_url, req) {
       calls.push(JSON.parse(req.body));
-      return reply;
+      return new Promise(resolve => fetchWaiters.push(resolve));
     },
     window: { scrollTo() {} },
   });
@@ -76,10 +75,14 @@ function setup() {
     await pending;
   }
   return {
-    choose, decoded, images, photo, analyze, preview, results, status, again, revoked, calls,
+    choose, decoded, images, photo, analyze, preview, results, summary: getElementById("summary"), status, again, revoked, calls,
     encodes: () => encodes,
     failNextEncode: () => { failEncode = true; },
-    complete: () => finish({ ok: true, json: async () => ({ data: { task_status: "success" }, mock: true }) }),
+    complete: (body = { data: { task_status: "success" }, mock: true }) => {
+      const resolve = fetchWaiters.shift();
+      assert.ok(resolve, "complete() called with no pending fetch");
+      resolve({ ok: true, json: async () => body });
+    },
   };
 }
 
@@ -132,6 +135,29 @@ test("reset invalidates pending photos", async () => {
   assert.equal(f.encodes(), 0);
   assert.equal(f.preview.src, undefined);
   assert.equal(f.analyze.disabled, true);
+});
+
+test("summary is shown again when a later result includes overall or skin age", async () => {
+  const f = setup();
+  await f.decoded("valid");
+  const first = f.analyze.click();
+  f.complete({
+    data: { task_status: "success", results: { output: [{ type: "pore", ui_score: 80 }] } },
+    mock: true,
+  });
+  await first;
+  assert.equal(f.summary.hidden, true);
+  const second = f.analyze.click();
+  f.complete({
+    data: {
+      task_status: "success",
+      score_info: { all: { score: 75 }, skin_age: 37 },
+      results: { output: [] },
+    },
+    mock: true,
+  });
+  await second;
+  assert.equal(f.summary.hidden, false);
 });
 
 test("canvas conversion failures leave analysis unavailable", async () => {
