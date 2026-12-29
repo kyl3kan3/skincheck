@@ -46,8 +46,6 @@ What was built in the window:
 4. A rule-based "next steps" section maps the 2–3 lowest scores to general
    information suggestions. No medical claims, no product efficacy claims.
 
-API research notes with quoted documentation: `../api-notes.md`.
-
 ## Project layout
 
 ```
@@ -84,7 +82,6 @@ only exists under `vercel dev` or a Vercel deployment.
 | Name | Required | Purpose |
 | --- | --- | --- |
 | `YOUCAM_API_KEY` | For live mode | YouCam API key from https://yce.makeupar.com/api-console/en/api-keys/ — sent as `Authorization: Bearer <key>`. Server-side only. |
-| `YOUCAM_API_SECRET` | No | Not used by the V2 API (auth is the Bearer key only). Accepted in env for forward compatibility. |
 | `YOUCAM_API_BASE` | No | Override the API host. Default `https://yce-api-01.makeupar.com`. |
 | `MOCK_SKIN` | No | Set to `1` to force mock mode even when a key is present. Mock mode is also automatic when no key is set. |
 

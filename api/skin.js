@@ -1,7 +1,7 @@
 // SkinCheck — POST /api/skin
 //
 // Forwards a face photo to the Perfect Corp YouCam AI Skin Analysis API
-// (V2 flow, documented in ../../api-notes.md):
+// (V2 flow):
 //   1. POST /s2s/v2.0/file/skin-analysis   -> file_id + pre-signed PUT URL
 //   2. PUT  raw image bytes to the pre-signed URL
 //   3. POST /s2s/v2.0/task/skin-analysis   -> task_id
@@ -42,7 +42,7 @@ const POLL_INTERVAL_MS = 3000;
 const POLL_BUDGET_MS = 45000; // stay inside the serverless time limit
 
 function mockResponse() {
-  // Shaped from the documented SD sample in api-notes.md. Scores invented
+  // Scores invented
   // for demo purposes only; the UI labels them as demo data.
   const scores = {
     wrinkle:        { raw_score: 36.09, ui_score: 60 },

@@ -231,6 +231,7 @@ function renderResults(resp) {
   nextStepsEl.innerHTML = "";
 
   if (overall !== null || skinAge !== null) {
+    summaryEl.hidden = false;
     if (overall !== null) summaryEl.appendChild(statEl(Math.round(overall), "Overall skin score"));
     if (skinAge !== null) summaryEl.appendChild(statEl(skinAge, "Estimated skin age"));
   } else {
